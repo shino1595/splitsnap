@@ -25,6 +25,8 @@ export interface SheetProps {
   footer?: React.ReactNode;
   /** false = children manage their own scrolling (e.g. a FlatList). Default true. */
   scroll?: boolean;
+  /** The sheet's ScrollView, so a sheet can bring a field into view (scroll mode only). */
+  scrollRef?: React.Ref<ScrollView>;
   /**
    * Runs once after each close, when the sheet is gone. Open the next screen here, not in the
    * tap handler: iOS can't slide a modal screen up while this sheet is still fading out.
@@ -38,7 +40,7 @@ const PANEL_MAX_WIDTH = 640;
 const IOS_CLOSE_FALLBACK_MS = 800;
 
 /** Bottom sheet built on RN Modal: the backdrop fades in while the panel slides up. */
-export function Sheet({ visible, onClose, title, children, footer, scroll = true, onClosed, testID }: SheetProps) {
+export function Sheet({ visible, onClose, title, children, footer, scroll = true, scrollRef, onClosed, testID }: SheetProps) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const progress = React.useRef(new Animated.Value(0)).current;
@@ -99,7 +101,12 @@ export function Sheet({ visible, onClose, title, children, footer, scroll = true
       navigationBarTranslucent
       supportedOrientations={['portrait', 'landscape']}
     >
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      {/* The keyboard pads the bottom; the top keeps clear of the status bar, so a tall sheet
+          shrinks to the space left (its content scrolls) instead of being pushed off the top. */}
+      <KeyboardAvoidingView
+        style={[styles.root, { paddingTop: insets.top + spacing.md }]}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <Animated.View
           testID={testID}
@@ -117,6 +124,7 @@ export function Sheet({ visible, onClose, title, children, footer, scroll = true
           </View>
           {scroll ? (
             <ScrollView
+              ref={scrollRef}
               style={styles.scroll}
               contentContainerStyle={[styles.content, !footer && { paddingBottom: bottomPad }]}
               keyboardShouldPersistTaps="handled"
@@ -138,6 +146,8 @@ const styles = themed((colors) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   panel: {
     alignSelf: 'center',
+    // Shrinks when the keyboard takes space: without it a tall sheet overflows off the top.
+    flexShrink: 1,
     width: '100%',
     maxWidth: PANEL_MAX_WIDTH,
     backgroundColor: colors.card,

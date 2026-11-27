@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { BillItem, Crew, CurrencyCode, ID, ItemizedBill } from '../../../types';
 import { newBillItem } from '../../../lib/itemized';
 import { currencyInfo, formatMoney, limitDecimals, minorToInputText } from '../../../lib/money';
@@ -117,6 +117,12 @@ function ItemSheetBody({
   const [error, setError] = React.useState<string | null>(null);
   const [round, setRound] = React.useState(0);
   const [gridWidth, setGridWidth] = React.useState(0);
+
+  // Keeps the field being typed in on screen: the sheet shrinks above the keyboard, so a field
+  // lower down is scrolled to the top of what is left.
+  const scrollRef = React.useRef<ScrollView>(null);
+  const searchY = React.useRef(0);
+  const reveal = (y: number) => scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.sm), animated: true });
 
   const { symbol, decimals } = currencyInfo(currency);
   const order = people.map((p) => p.id);
@@ -316,7 +322,7 @@ function ItemSheetBody({
 
   const crewForm =
     crewName !== null ? (
-      <View style={styles.crewBox}>
+      <View style={styles.crewBox} onLayout={(e) => reveal(e.nativeEvent.layout.y)}>
         <View style={styles.crewHead}>
           <FaceStack ids={sharers} people={peopleById} size={24} max={6} ringColor={colors.background} />
           <AppText variant="caption" style={styles.flex} numberOfLines={2}>
@@ -444,7 +450,7 @@ function ItemSheetBody({
   );
 
   return (
-    <Sheet visible={visible} onClose={close} title={isNew ? 'New item' : 'Edit item'} footer={footer} testID="item-sheet">
+    <Sheet visible={visible} onClose={close} title={isNew ? 'New item' : 'Edit item'} footer={footer} scrollRef={scrollRef} testID="item-sheet">
       <View style={styles.body} key={round}>
         <TextField
           label="Item"
@@ -455,6 +461,7 @@ function ItemSheetBody({
           autoFocus={isNew}
           maxLength={ITEM_NAME_MAX}
           returnKeyType="next"
+          onFocus={() => reveal(0)}
           testID="sheet-item-name"
         />
         <View style={styles.numbers}>
@@ -473,6 +480,7 @@ function ItemSheetBody({
             returnKeyType="done"
             maxLength={14}
             selectTextOnFocus
+            onFocus={() => reveal(0)}
             helper={unitCaption ? unitCaption.replace(/^\d+ × /, '') + ' each' : undefined}
             style={styles.flex}
             inputStyle={styles.right}
@@ -525,7 +533,16 @@ function ItemSheetBody({
             {quickPicks}
             {crewForm}
             {people.length >= SEARCH_FROM ? (
-              <TextField value={search} onChangeText={setSearch} placeholder={`Search ${people.length} people`} autoCorrect={false} testID="sheet-search" />
+              <View onLayout={(e) => (searchY.current = e.nativeEvent.layout.y)}>
+                <TextField
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder={`Search ${people.length} people`}
+                  autoCorrect={false}
+                  onFocus={() => reveal(searchY.current)}
+                  testID="sheet-search"
+                />
+              </View>
             ) : null}
             {grid}
           </>
