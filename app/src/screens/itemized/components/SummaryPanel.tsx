@@ -6,7 +6,7 @@ import { colors, radius, spacing, themed } from '../../../theme';
 import { AppText, Avatar, Button, Icon } from '../../../ui';
 import { chargesSuffix, doneLabel, otherBlockers, portionLabel, unassignedMessage } from '../itemizedEditor';
 import type { BillSummary, PersonSummary } from '../itemizedEditor';
-import type { PersonView } from './ItemCard';
+import type { PersonView } from './personView';
 
 export interface SummaryPanelProps {
   summary: BillSummary;

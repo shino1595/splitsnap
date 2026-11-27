@@ -258,6 +258,22 @@ export interface Settings {
   simplifyDebtsDefault: boolean;
   /** Light, dark, or follow the phone ('system', the default). */
   appearance: AppearancePreference;
+  /** The view the item split screen opens in: one line per item ('item', the default) or one person at a time. */
+  itemizedView?: ItemizedView;
+  /** The "try By person" tip on long bills has been answered. */
+  byPersonTipSeen?: boolean;
+}
+
+/** How the item split screen shows a bill. A const array, as for OCR_ENGINE_IDS. */
+export const ITEMIZED_VIEWS = ['item', 'person'] as const;
+export type ItemizedView = (typeof ITEMIZED_VIEWS)[number];
+
+/** A named set of a group's members ("Veg crew"): a quick pick when splitting a bill by item. */
+export interface Crew {
+  id: ID;
+  name: string;
+  /** Group members, in the order they were picked. */
+  memberIds: ID[];
 }
 
 /** Bumped when the persisted shape changes. (A const, not a `1` literal type: see OCR_ENGINE_IDS.) */
@@ -277,6 +293,8 @@ export interface AppState {
   /** Ids of activity entries that arrived from other members through sync and have not been seen on the Activity tab yet. Newest first, at most 200. */
   unseenActivityIds?: ID[];
   settings: Settings;
+  /** Group id → its crews. Kept on this phone only: never synced or shared. */
+  crews?: Record<ID, Crew[]>;
 }
 
 // ---------- Balances ----------

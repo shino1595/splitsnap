@@ -1,6 +1,7 @@
 // Shape of the persisted AppState: defaults, a blank state and a defensive parser for
 // whatever comes back from storage. Pure (no React / React Native).
-import { ME_ID, SCHEMA_VERSION } from '../types';
+import { ITEMIZED_VIEWS, ME_ID, SCHEMA_VERSION } from '../types';
+import { validCrews } from '../lib/crews';
 import type { AppState, ISODateTime, Person, Settings } from '../types';
 import { avatarPalette } from '../theme';
 import { isGroupThemeId } from '../lib/groupThemes';
@@ -144,6 +145,16 @@ export function readSavedValue(
   const state: AppState = current;
   // Fill settings added after the state was saved.
   const result: AppState = { ...state, groups: withKnownThemes(state.groups), settings: { ...DEFAULT_SETTINGS, ...state.settings } };
+  // Screen preferences and crews are conveniences too: anything unusable is dropped, never fatal.
+  if (result.settings.itemizedView !== undefined && ITEMIZED_VIEWS.indexOf(result.settings.itemizedView) < 0) {
+    delete result.settings.itemizedView;
+  }
+  if (result.settings.byPersonTipSeen !== undefined && typeof result.settings.byPersonTipSeen !== 'boolean') {
+    delete result.settings.byPersonTipSeen;
+  }
+  const crews = validCrews(result.crews, result.groups);
+  if (crews) result.crews = crews;
+  else delete result.crews;
   // Only a convenience: never fail the load for it.
   const unseen: unknown = result.unseenActivityIds;
   if (unseen !== undefined && !(Array.isArray(unseen) && unseen.every((id) => typeof id === 'string'))) {

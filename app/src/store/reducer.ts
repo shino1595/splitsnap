@@ -2,12 +2,13 @@
 // (AppStore.tsx creates them), so the same action on the same state always gives the
 // same result. Builders and validation are exported so AppStore can return results
 // synchronously and tests can exercise everything without React.
-import { ME_ID } from '../types';
+import { ITEMIZED_VIEWS, ME_ID } from '../types';
 import type {
   Activity,
   ActivityType,
   AppState,
   Comment,
+  Crew,
   CurrencyCode,
   Expense,
   ExpenseInput,
@@ -30,6 +31,7 @@ import { computeOwed, validatePayers } from '../lib/split';
 import { sumMinor } from '../lib/money';
 import { advance, dueDates } from '../lib/recurrence';
 import { isGroupThemeId } from '../lib/groupThemes';
+import { cleanCrew, CREWS_MAX } from '../lib/crews';
 import { canDeleteGroup, canRemoveFriend, canRemoveGroupMember } from './selectors';
 import { blankState } from './stateShape';
 import { removeDemoData } from './seed';
@@ -102,9 +104,24 @@ export type AppAction =
   /** Changes from a shared group's server (ids already local). Logs no activity of its own. */
   | { type: 'sync/applyRemote'; batch: LocalBatch; at: ISODateTime }
   /** The Activity tab was looked at: forget which entries were new. */
-  | { type: 'activity/seen' };
+  | { type: 'activity/seen' }
+  /** A screen preference (which view the item split opens in). Logs no activity. */
+  | { type: 'settings/remember'; patch: Pick<Partial<Settings>, 'itemizedView' | 'byPersonTipSeen'> }
+  /** Adds a crew to a group, or replaces the one with the same id. Kept on this phone; logs no activity. */
+  | { type: 'crew/save'; groupId: ID; crew: Crew }
+  | { type: 'crew/delete'; groupId: ID; crewId: ID };
 
 // ---------- Small helpers ----------
+
+/** The state without any crews of this group. */
+function withoutCrews(state: AppState, groupId: ID): AppState {
+  if (!state.crews || !state.crews[groupId]) return state;
+  const crews = { ...state.crews };
+  delete crews[groupId];
+  if (Object.keys(crews).length > 0) return { ...state, crews };
+  const { crews: _none, ...rest } = state;
+  return rest;
+}
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const FREQUENCIES: RecurrenceFrequency[] = ['weekly', 'fortnightly', 'monthly', 'yearly'];
@@ -646,7 +663,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       for (const e of Object.values(state.expenses)) if (e.groupId !== group.id) expenses[e.id] = e;
       const payments: Record<ID, Payment> = {};
       for (const p of Object.values(state.payments)) if (p.groupId !== group.id) payments[p.id] = p;
-      const next = { ...state, groups, expenses, payments };
+      const next = withoutCrews({ ...state, groups, expenses, payments }, group.id);
       return addActivity(next, action, 'group_deleted', text.groupDeletedText(next, actorOf(action), group), {
         groupId: group.id,
       });
@@ -812,6 +829,37 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       if (!state.unseenActivityIds || state.unseenActivityIds.length === 0) return state;
       const { unseenActivityIds: _seen, ...rest } = state;
       return rest;
+    }
+
+    case 'settings/remember': {
+      const patch: Partial<Settings> = {};
+      if (action.patch.itemizedView !== undefined && ITEMIZED_VIEWS.indexOf(action.patch.itemizedView) >= 0) {
+        patch.itemizedView = action.patch.itemizedView;
+      }
+      if (typeof action.patch.byPersonTipSeen === 'boolean') patch.byPersonTipSeen = action.patch.byPersonTipSeen;
+      const keys = Object.keys(patch) as (keyof Settings)[];
+      if (keys.every((k) => patch[k] === state.settings[k])) return state;
+      return { ...state, settings: { ...state.settings, ...patch } };
+    }
+
+    case 'crew/save': {
+      const group = state.groups[action.groupId];
+      if (!group) return state;
+      const crew = cleanCrew(action.crew, group.memberIds);
+      if (!crew) return state;
+      const list = state.crews?.[group.id] ?? [];
+      const at = list.findIndex((c) => c.id === crew.id);
+      if (at < 0 && list.length >= CREWS_MAX) return state;
+      const nextList = at >= 0 ? list.map((c, i) => (i === at ? crew : c)) : [...list, crew];
+      return { ...state, crews: { ...(state.crews ?? {}), [group.id]: nextList } };
+    }
+
+    case 'crew/delete': {
+      const list = state.crews?.[action.groupId];
+      if (!list || !list.some((c) => c.id === action.crewId)) return state;
+      const nextList = list.filter((c) => c.id !== action.crewId);
+      if (nextList.length > 0) return { ...state, crews: { ...(state.crews ?? {}), [action.groupId]: nextList } };
+      return withoutCrews(state, action.groupId);
     }
 
     default:

@@ -667,19 +667,44 @@ receiptUri, date: receipt.date ?? draft.date, currency: receipt.currency ?? draf
 amountText: minorToInputText(itemizedTotal) })` → `navigation.replace('ItemizedSplit')`.
 
 ### 8.3 Itemized split (`ItemizedSplitScreen`) — the user's key requirement
-Header: participants as avatar chips (from `draft.participantIds`); a "Quick assign" hint.
-For each item a Card: name · qty · amount (tap to edit inline / delete; edits reach the bill as
-they are typed, so Done can't drop them and Back asks before discarding; a field that is empty or
-invalid for now counts as unchanged; Cancel puts back the name, qty and price the editor opened
-with, keeping share changes; charge rows work the same way), then a wrap of person
-chips (Avatar + first name) — tap toggles that person on the item; chips "Everyone" / "Clear".
-A small "Split unequally" link reveals a Stepper per selected person (portions, e.g. A ate 2 of
-6 naan → A:2, B:1, C:2, D:1). Under the chips: '₹90.00 each' or per-person amounts. Unassigned
-items are highlighted (warning border) with text 'Tap who shared this'.
-"+ Add item" for manual entry: name, qty, amount and a "Shared by" chip row (Everyone / each
-participant / Clear, the item cards' chips; hidden when only you are on the expense). It starts
-on Everyone and goes back to Everyone after each add; with nobody ticked, Add says 'Pick who
-shared it' (field errors first). The cursor returns to the name for the next item. "Tax & charges" section listing charges
+Two views of the same bill, switched by a **By item / By person** SegmentedControl at the top
+(shown with 2+ people and 1+ item). The choice is remembered in `settings.itemizedView`
+(`StoreActions.rememberSettings`, reducer `settings/remember`, no activity entry). On a bill
+with 8+ items and 4+ people (`pickerLogic.suggestByPerson`) a one-time info Banner suggests By
+person; answering it sets `settings.byPersonTipSeen`.
+
+**By item** (`components/ItemRow`, `components/ItemSheet`, `components/BillPeople`):
+- `BillPeopleLine`: stacked faces + "N people" (testID `bill-people`) opens `BillPeopleSheet`
+  "Who is on this bill?", a switch per candidate (the group's members, or the expense's people).
+  Switching someone off removes them from `draft.participantIds` and from every item
+  (`pickerLogic.withoutPerson`); somebody always stays on. Outside a group it also has "Add a
+  person". The ⓘ button toggles the how-to hint.
+- One line per item (`ItemRow`, testID `item-row-<id>`): qty, name, a caption from
+  `pickerLogic.itemRowView` ('4 people · ₹95.00 each', 'Only Ben', 'Uneven · You 2, Asha 1',
+  'Not assigned'), faces or an "Everyone" pill or a dashed "Choose" pill, and the price. Uneven
+  lines get a light gold tint, unassigned ones the warning tint. "Add item" (testID `add-item`)
+  closes the list; an empty bill shows "Add the first item".
+- Tapping a line opens `ItemSheet` (a `Sheet`): name, a Qty Stepper, the price for the whole line
+  (helper: the price for one), a two-tap Delete. "Who had it?": an **Equally / Unequally**
+  switch; Equally shows chips Everyone / Same as above (`sharersAbove`) / one star chip per crew
+  (`lib/crews.crewChip`: filled when the ticked people are exactly the crew, dashed with
+  '− Gita' / '+ Ben' after changes to the crew just picked) / "Save as crew" (inline name form),
+  a search box from 13 people, and a 3-wide grid of people. Unequally lists the ticked people with
+  a Stepper each (0 takes them off), the portions hint, "n of qty ✓" for countable items, and
+  "+ Add someone". Done validates the fields (`applyItemFields`); closing with ✕ or the backdrop
+  keeps whatever is valid (`applyValidItemFields`). A new item ("New item") starts with everyone
+  ticked; "Add & next" keeps the sheet open for the next one.
+
+**By person** (`components/ByPersonView`): "What did <name> have?", a row of faces (item count, ✓
+once gone through), a warning box listing items nobody has (Choose opens the first), and one row
+per item: a check circle (`togglePerson` for that person), name + caption from
+`pickerLogic.personRowView` ('with Dev and Hugo', '₹60.00 · 4 of 4 given ✓', '2 portions · …'),
+and on the right a Stepper for countable items (quantity > 1) or the person's amount, which opens
+the item sheet on Unequally. Tapping the name opens the item sheet. The footer (`PersonFooter`)
+shows the person's items and subtotal before charges ("₹720.00 before tax") with **Next: <name> ›**, or **Finish** on the
+last person (finishes like Done, or switches to By item when something still blocks).
+
+"Tax & charges" (By item only) lists charges
 (label, amount, allocation toggle Proportional / Equal, delete) and "+ Add tax / tip /
 discount" (kind chips: Tax %, Service %, Tip, Discount, Other; % kinds take a percentage of the
 items subtotal and store the computed amount).
@@ -755,4 +780,6 @@ Snack dependencies (versions pinned where Snack can't infer them):
 - `sharingLogic.groupSyncLine({ status, pending, lastSyncedAt, lastError, now })`: the text, tone and icon of the tappable line (testID `group-sync-line`) under the 'Shared · …' chip on GroupDetail. `SyncApi` has `lastSyncedAt` and `pendingIn(groupId)` for it; `SyncEngineOptions.now` is for tests.
 - `ui/useNow.ts` (`useNow()`, exported from `ui/index.ts`): the current time, refreshed every minute and on focus. Used by ActivityScreen and GroupDetailScreen.
 - `AppState.unseenActivityIds` (optional, newest first, at most 200): ids of activity entries that came from other members through `sync/applyRemote`. Reducer action `activity/seen` clears it (same state object when empty); `StoreActions.markActivitySeen()`; selectors `unseenActivityIds` and `unseenActivityCount`. A bad saved value is dropped on load.
+- Crews (`lib/crews.ts`, pure): `AppState.crews` (optional) maps a group id to its `Crew[]` (`{ id, name, memberIds }`, at most 20, name up to 30 characters). Kept on this phone only: never synced, but included in backups. Reducer `crew/save` (adds or replaces by id; `cleanCrew` keeps only current members) and `crew/delete`; `group/delete` drops the group's crews; `StoreActions.saveCrew` / `deleteCrew`; a bad saved value is dropped on load (`validCrews`). `crewsOfGroup` hides members who left. Edit group shows a "Crews" section (`screens/groups/components/Crews.tsx`, existing groups with 2+ members) with "+ New crew" and an Edit crew sheet (name, member ticks, two-tap delete).
+- `settings.itemizedView` ('item' | 'person', `ITEMIZED_VIEWS`) and `settings.byPersonTipSeen` are optional; unknown saved values are dropped on load.
 - The Activity tab icon (`ActivityTabIcon` in RootNavigator, reads the state itself) draws a dot (testID `tab-activity-dot`) while the count is above 0. ActivityScreen marks the entries as seen when focused, keeps them highlighted ('New') until it loses focus, and the sync engine queues nothing for `activity/seen`.

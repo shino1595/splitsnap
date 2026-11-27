@@ -3,7 +3,7 @@
 // validation results, AsyncStorage loading and the debounced save.
 import * as React from 'react';
 import { ME_ID } from '../types';
-import type { AppState, CurrencyCode, Expense, ExpenseInput, Group, GroupThemeId, GroupType, ID, ISODate, Payment, PaymentInput, Person, Settings } from '../types';
+import type { AppState, Crew, CurrencyCode, Expense, ExpenseInput, Group, GroupThemeId, GroupType, ID, ISODate, Payment, PaymentInput, Person, Settings } from '../types';
 import { newId } from '../lib/ids';
 import { todayISO } from '../lib/dates';
 import { appReducer, buildExpense, validatePaymentInput } from './reducer';
@@ -52,6 +52,11 @@ export interface StoreActions {
   /** The Activity tab was looked at: clears the unseen-changes dot. */
   markActivitySeen(): void;
   updateSettings(patch: Partial<Settings>): void;
+  /** Remembers a screen preference (no activity entry). */
+  rememberSettings(patch: Pick<Partial<Settings>, 'itemizedView' | 'byPersonTipSeen'>): void;
+  /** Adds or replaces a crew of a group (kept on this phone). */
+  saveCrew(groupId: ID, crew: Crew): void;
+  deleteCrew(groupId: ID, crewId: ID): void;
   /** Demo data again; your profile, the OCR key and engine are kept. */
   resetToDemo(): void;
   /** Removes the sample groups and friends; a demo group someone shared stays. */
@@ -355,6 +360,18 @@ export function AppStoreProvider(props: { children: React.ReactNode }): React.JS
 
       updateSettings(patch) {
         dispatch({ type: 'settings/update', patch, ...stamp() });
+      },
+
+      rememberSettings(patch) {
+        dispatch({ type: 'settings/remember', patch });
+      },
+
+      saveCrew(groupId, crew) {
+        dispatch({ type: 'crew/save', groupId, crew });
+      },
+
+      deleteCrew(groupId, crewId) {
+        dispatch({ type: 'crew/delete', groupId, crewId });
       },
 
       resetToDemo() {

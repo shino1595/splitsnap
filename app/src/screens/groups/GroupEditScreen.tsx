@@ -25,6 +25,7 @@ import {
   SwitchRow,
   TextField,
 } from '../../ui';
+import { CrewsSection } from './components/Crews';
 import { EmojiGrid } from './components/EmojiGrid';
 import { GroupAvatar } from './components/GroupAvatar';
 import { GroupThemePicker } from './components/GroupThemePicker';
@@ -409,6 +410,8 @@ export default function GroupEditScreen({ navigation, route }: Props) {
             : 'Add the people you share costs with by name. You can change this later.'}
         </AppText>
       ) : null}
+
+      {isEdit && groupId && state.groups[groupId] ? <CrewsSection group={state.groups[groupId]} /> : null}
 
       <SectionHeader title="Settings" />
       <ListCard>
