@@ -686,7 +686,8 @@ person; answering it sets `settings.byPersonTipSeen`.
   closes the list; an empty bill shows "Add the first item".
 - Tapping a line opens `ItemSheet` (a `Sheet`): name, a Qty Stepper, the price for the whole line
   (helper: the price for one), a two-tap Delete. "Who had it?": an **Equally / Unequally**
-  switch; Equally shows chips Everyone / Same as above (`sharersAbove`) / one star chip per crew
+  switch; Equally shows chips Everyone (a second tap clears) / Clear (while anyone is ticked; the
+  footer then reads 'Pick who had it') / Same as above (`sharersAbove`) / one star chip per crew
   (`lib/crews.crewChip`: filled when the ticked people are exactly the crew, dashed with
   '− Gita' / '+ Ben' after changes to the crew just picked) / "Save as crew" (inline name form),
   a search box from 13 people, and a 3-wide grid of people. Unequally lists the ticked people with

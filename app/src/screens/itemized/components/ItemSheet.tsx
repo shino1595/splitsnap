@@ -282,7 +282,25 @@ function ItemSheetBody({
 
   const quickPicks = (
     <View style={styles.chips}>
-      <Chip label="Everyone" small selected={allTicked} onPress={() => pick(equalShares(participantIds))} testID="sheet-everyone" />
+      {/* Tapping a filled Everyone again clears it, like Clear, so a few people can be picked. */}
+      <Chip
+        label="Everyone"
+        small
+        selected={allTicked}
+        onPress={() => pick(allTicked ? {} : equalShares(participantIds))}
+        accessibilityLabel={allTicked ? 'Everyone, tap to clear' : 'Everyone'}
+        testID="sheet-everyone"
+      />
+      {sharers.length > 0 ? (
+        <Chip
+          label="Clear"
+          small
+          onPress={() => pick({})}
+          left={<Icon name="close" size={14} color={colors.primaryDark} style={styles.chipIcon} />}
+          accessibilityLabel="Clear everyone, then tap who had it"
+          testID="sheet-clear"
+        />
+      ) : null}
       {above ? (
         <Chip
           label="Same as above"
